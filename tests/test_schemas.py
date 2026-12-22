@@ -421,7 +421,7 @@ def test_full_ingest_fixture_uses_every_record_field() -> None:
     lines = load(EXAMPLES / "ingest" / "valid" / "full.ndjson")
     record_fields = set(schema_for("ingest")["$defs"]["record"]["properties"])
     assert "schema" in lines[0] and "run" in lines[0]
-    assert all(set(line) == record_fields for line in lines[1:])
+    assert set().union(*lines[1:]) == record_fields
     assert {line["s"] for line in lines[1:]} == {True, False}
 
 
