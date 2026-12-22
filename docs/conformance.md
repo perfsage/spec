@@ -78,7 +78,7 @@ At most 100 problems are listed per file; the rest are counted on one last line,
 
 Exit status `0` when every file conforms (warnings do not fail), `1` when at least one does not, `2` for a usage or I/O error such as an unknown contract key, a missing file or `--frame` with a contract other than `ingest`.
 
-Ingest files are streamed line by line, gzip and zstd included, so memory does not grow with the file. Measured on an Apple M1 with Python 3.13: 1 000 000 valid records (71 MB uncompressed) took 11 s with a 35 MB peak resident set; the gzip (5 MB) and zstd (4 MB) copies of the same file took 17 to 18 s with 35 to 38 MB. Lines that fail go through the full JSON Schema validator for exact messages and are slower.
+Ingest files are streamed line by line, gzip and zstd included, so memory does not grow with the file. Measured on an Apple M1 with Python 3.13: 1 000 000 valid records took 9.4 to 9.7 s with a 35 to 38 MB peak resident set, whether plain (71 MB), gzip (5 MB) or zstd (4 MB). Lines that fail go through the full JSON Schema validator for exact messages and are slower.
 
 ## Running it in CI
 

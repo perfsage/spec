@@ -112,6 +112,23 @@ def test_changelog_has_an_entry_for_the_version() -> None:
     assert re.search(rf"^## \[?{re.escape(version)}\]?", changelog, re.MULTILINE), version
 
 
+@pytest.mark.parametrize("package", ["types/python", "types/rust"])
+def test_packages_ship_the_root_license(package: str) -> None:
+    root_license = (ROOT / "LICENSE").read_text(encoding="utf-8")
+    assert (ROOT / package / "LICENSE").read_text(encoding="utf-8") == root_license
+
+
+def test_rust_crate_includes_its_license() -> None:
+    cargo = tomllib.loads((ROOT / "types/rust/Cargo.toml").read_text(encoding="utf-8"))
+    assert "LICENSE" in cargo["package"]["include"]
+    assert cargo["package"]["license"] == "MIT"
+
+
+def test_python_package_declares_its_license_file() -> None:
+    pyproject = tomllib.loads((ROOT / "types/python/pyproject.toml").read_text(encoding="utf-8"))
+    assert pyproject["project"]["license-files"] == ["LICENSE"]
+
+
 def test_python_ints_are_bounded_like_the_schema() -> None:
     from perfsage_spec.ingest import IngestRecord
     from pydantic import ValidationError
@@ -121,3 +138,11 @@ def test_python_ints_are_bounded_like_the_schema() -> None:
     with pytest.raises(ValidationError):
         IngestRecord.model_validate({**record, "t": 2**63})
 
+
+def test_rust_lockfile_is_committed_in_a_format_the_oldest_supported_cargo_reads() -> None:
+    lock = tomllib.loads((ROOT / "types/rust/Cargo.lock").read_text(encoding="utf-8"))
+    cargo = tomllib.loads((ROOT / "types/rust/Cargo.toml").read_text(encoding="utf-8"))
+    assert cargo["package"]["rust-version"] == "1.74"
+    assert lock["version"] == 3, "cargo 1.74 cannot read lockfile version 4"
+    assert ".cursor/" in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "types/rust/Cargo.lock" not in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()

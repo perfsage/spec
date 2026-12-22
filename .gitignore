@@ -3,5 +3,5 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 types/rust/target/
-types/rust/Cargo.lock
 types/java/target/
+.cursor/

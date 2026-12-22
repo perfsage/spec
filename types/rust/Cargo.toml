@@ -7,7 +7,7 @@ license = "MIT"
 description = "Rust types for the PerfSage shared contracts, generated from the perfsage-spec JSON Schemas"
 repository = "https://github.com/perfsage/spec"
 readme = "README.md"
-include = ["src/**/*.rs", "README.md"]
+include = ["src/**/*.rs", "README.md", "LICENSE"]
 
 [dependencies]
 serde = { version = "1.0.190", features = ["derive"] }
