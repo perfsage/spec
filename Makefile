@@ -1,4 +1,6 @@
 .PHONY: test
 
+PY := uv run --python 3.12 --with 'jsonschema[format]' --with pyyaml --with zstandard --with pytest
+
 test:
-	uv run --python 3.12 --with 'jsonschema[format]' --with pyyaml --with pytest pytest -q
+	$(PY) pytest -q

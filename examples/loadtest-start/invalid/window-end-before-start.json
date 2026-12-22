@@ -1,0 +1,14 @@
+{
+  "schema": "perfsage.run-context/1.0",
+  "run_id": "01JFQZ8M2N4R6T8V0X2Z4B6D8F",
+  "project": "checkout",
+  "sut": {
+    "k8s": {
+      "namespace": "shop"
+    }
+  },
+  "window": {
+    "start": "2026-12-22T14:30:00Z",
+    "end": "2026-12-22T14:00:00Z"
+  }
+}

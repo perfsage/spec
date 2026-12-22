@@ -1,0 +1,9 @@
+{
+  "ack": 7,
+  "abort": false,
+  "reason": null,
+  "x_lag_ms": 120,
+  "x_server": {
+    "x_build": "2.4.0"
+  }
+}

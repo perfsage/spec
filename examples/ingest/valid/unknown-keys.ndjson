@@ -1,0 +1,2 @@
+{"schema":"perfsage.ingest/0","x_writer":"reveal-locust 0.1.0","run":{"schema":"perfsage.run-context/1.0","run_id":"01JFQZ8M2N4R6T8V0X2Z4B6D8F","project":"checkout","x_added_later":{"kept":true},"release":{"version":"1.4.3","x_channel":"beta"}}}
+{"t":1797948000000,"e":182,"l":"GET /cart","s":true,"x_trace_id":"4bf92f3577b34da6a3ce929d0e0e4736","x_meta":{"x_retry":1}}
