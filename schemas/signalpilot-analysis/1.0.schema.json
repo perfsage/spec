@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "perfsage.signalpilot.analysis/1.0",
+  "title": "SignalPilot analysis envelope 1.0",
+  "description": "What signalpilot analyze --format json writes to stdout. Unknown properties are allowed at every level; consumers ignore them and MUST preserve them when they store or forward the document.",
+  "type": "object",
+  "required": ["schema", "signalpilot_version", "analysis"],
+  "properties": {
+    "schema": {
+      "description": "Producers of this version write perfsage.signalpilot.analysis/1.0. Any later 1.x is accepted.",
+      "type": "string",
+      "pattern": "^perfsage\\.signalpilot\\.analysis/1\\.(0|[1-9][0-9]*)$"
+    },
+    "signalpilot_version": { "type": "string", "minLength": 1 },
+    "analysis": { "$ref": "#/$defs/analysis" }
+  },
+  "$defs": {
+    "date_time": {
+      "description": "RFC 3339 timestamp with a UTC offset.",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[Tt]([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\\.[0-9]+)?([Zz]|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$"
+    },
+    "nullable_date_time": { "type": ["string", "null"], "format": "date-time", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[Tt]([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\\.[0-9]+)?([Zz]|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$" },
+    "nullable_string": { "type": ["string", "null"] },
+    "severity": { "enum": ["critical", "high", "medium", "low", "info"] },
+    "analysis": {
+      "type": "object",
+      "required": [
+        "id",
+        "ts",
+        "namespace",
+        "deployment",
+        "run_id",
+        "window",
+        "source_coverage",
+        "findings",
+        "regressions",
+        "degraded",
+        "collection_errors"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "ts": { "$ref": "#/$defs/date_time" },
+        "namespace": { "type": "string" },
+        "deployment": { "$ref": "#/$defs/nullable_string" },
+        "run_id": { "$ref": "#/$defs/nullable_string" },
+        "window": { "$ref": "#/$defs/window" },
+        "source_coverage": { "type": "array", "items": { "$ref": "#/$defs/source_coverage" } },
+        "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+        "regressions": { "type": "array", "items": { "$ref": "#/$defs/regression" } },
+        "degraded": { "type": "boolean" },
+        "collection_errors": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "window": {
+      "type": ["object", "null"],
+      "required": ["start", "end", "baseline_start", "baseline_end", "step_s"],
+      "properties": {
+        "start": { "$ref": "#/$defs/date_time" },
+        "end": { "$ref": "#/$defs/date_time" },
+        "baseline_start": { "$ref": "#/$defs/date_time" },
+        "baseline_end": { "$ref": "#/$defs/date_time" },
+        "step_s": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "source_coverage": {
+      "type": "object",
+      "required": ["source", "status"],
+      "properties": {
+        "source": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["ok", "partial", "skipped", "failed"] },
+        "detail": { "type": "string" }
+      }
+    },
+    "target": {
+      "type": "object",
+      "required": ["kind", "namespace", "name"],
+      "properties": {
+        "kind": { "type": "string" },
+        "namespace": { "type": "string" },
+        "name": { "type": "string" },
+        "container": { "$ref": "#/$defs/nullable_string" }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "severity",
+        "confidence",
+        "blast_radius",
+        "target",
+        "evidence",
+        "explanation",
+        "fixes"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string" },
+        "severity": { "$ref": "#/$defs/severity" },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "blast_radius": { "type": "number", "minimum": 0, "maximum": 1 },
+        "target": { "$ref": "#/$defs/target" },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/signal" },
+              { "$ref": "#/$defs/log_cluster" },
+              { "$ref": "#/$defs/git_change" }
+            ]
+          }
+        },
+        "explanation": { "type": "string" },
+        "fixes": { "type": "array", "items": { "$ref": "#/$defs/fix" } },
+        "rule_id": { "$ref": "#/$defs/nullable_string" }
+      }
+    },
+    "signal": {
+      "type": "object",
+      "required": ["type", "ts", "source", "kind", "severity", "target", "message"],
+      "properties": {
+        "type": { "const": "signal" },
+        "ts": { "$ref": "#/$defs/date_time" },
+        "source": {
+          "description": "Open set: new collectors may appear in any release.",
+          "type": "string",
+          "minLength": 1,
+          "examples": ["kube_api", "events", "metrics_server", "logs", "cadvisor", "prometheus", "otel_traces", "loki", "network", "git"]
+        },
+        "kind": {
+          "description": "Open set: new signal kinds may appear in any release.",
+          "type": "string",
+          "minLength": 1,
+          "examples": ["restart", "oom_killed", "crash_loop", "cpu_throttled", "mem_working_set", "latency_p99", "error_rate"]
+        },
+        "severity": { "$ref": "#/$defs/severity" },
+        "target": { "$ref": "#/$defs/target" },
+        "value": { "type": ["number", "null"] },
+        "message": { "type": "string" },
+        "labels": { "type": "object", "additionalProperties": { "type": "string" } },
+        "raw": true
+      }
+    },
+    "log_cluster": {
+      "type": "object",
+      "required": ["type", "fingerprint", "template", "count_before", "count_after", "is_new"],
+      "properties": {
+        "type": { "const": "log_cluster" },
+        "fingerprint": { "type": "string" },
+        "template": { "type": "string" },
+        "count_before": { "type": "integer", "minimum": 0 },
+        "count_after": { "type": "integer", "minimum": 0 },
+        "is_new": { "type": "boolean" },
+        "sample_lines": { "type": "array", "maxItems": 5, "items": { "type": "string" } },
+        "category": { "$ref": "#/$defs/nullable_string" }
+      }
+    },
+    "commit": {
+      "type": "object",
+      "required": ["sha", "author", "message"],
+      "properties": {
+        "sha": { "type": "string" },
+        "author": { "type": "string" },
+        "message": { "type": "string" },
+        "files_changed": { "type": "array", "items": { "type": "string" } },
+        "ts": { "$ref": "#/$defs/nullable_date_time" }
+      }
+    },
+    "git_change": {
+      "type": "object",
+      "required": ["type", "repo", "from_sha", "to_sha"],
+      "properties": {
+        "type": { "const": "git_change" },
+        "repo": { "type": "string" },
+        "from_sha": { "$ref": "#/$defs/nullable_string" },
+        "to_sha": { "type": "string" },
+        "commits": { "type": "array", "items": { "$ref": "#/$defs/commit" } },
+        "suspect_commits": { "type": "array", "items": { "$ref": "#/$defs/commit" } },
+        "suspect_files": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "fix": {
+      "type": "object",
+      "required": ["description", "kind"],
+      "properties": {
+        "description": { "type": "string" },
+        "kind": { "enum": ["patch", "rollback", "scale", "config", "code", "network", "info"] },
+        "kubectl_snippet": { "$ref": "#/$defs/nullable_string" },
+        "yaml_snippet": { "$ref": "#/$defs/nullable_string" },
+        "expected_improvement": { "$ref": "#/$defs/nullable_string" },
+        "current_value": { "$ref": "#/$defs/nullable_string" },
+        "proposed_value": { "$ref": "#/$defs/nullable_string" }
+      }
+    },
+    "regression": {
+      "type": "object",
+      "required": ["metric", "before_mean", "after_mean", "pct_change", "z_score", "is_regression"],
+      "properties": {
+        "metric": { "type": "string" },
+        "before_mean": { "type": "number" },
+        "after_mean": { "type": "number" },
+        "pct_change": { "type": "number" },
+        "z_score": { "type": "number" },
+        "is_regression": { "type": "boolean" }
+      }
+    }
+  }
+}

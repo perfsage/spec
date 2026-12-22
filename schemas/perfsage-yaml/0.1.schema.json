@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "perfsage.perfsage-yaml/0.1",
+  "title": "perfsage.yaml 0.1",
+  "description": "The PerfSage project file kept in the application repository. slos is the single source of truth for SLOs across products. Unknown properties are allowed; consumers ignore them and MUST preserve them if they rewrite the file.",
+  "type": "object",
+  "required": ["version", "project"],
+  "properties": {
+    "version": {
+      "description": "Written as version: 0.1 (YAML number) or version: \"0.1\".",
+      "enum": [0.1, "0.1"]
+    },
+    "project": { "type": "string", "minLength": 1 },
+    "scenarios": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "description": { "type": "string" },
+          "tool": { "enum": ["jmeter", "k6", "locust", "gatling", "generic", "other"] },
+          "plan": { "description": "Path to the test plan, relative to this file.", "type": "string" },
+          "load_profile": { "$ref": "#/$defs/load_profile" }
+        }
+      }
+    },
+    "environments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "base_url": { "type": "string" },
+          "k8s": {
+            "type": "object",
+            "properties": {
+              "context": { "type": "string" },
+              "namespace": { "type": "string" },
+              "workloads": { "type": "array", "items": { "type": "string" } }
+            }
+          },
+          "version_probe": {
+            "type": "object",
+            "required": ["url", "json_path"],
+            "properties": {
+              "url": { "type": "string", "minLength": 1 },
+              "json_path": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "slos": { "type": "array", "items": { "$ref": "#/$defs/slo" } },
+    "integrations": {
+      "type": "object",
+      "properties": {
+        "reveal": {
+          "type": "object",
+          "required": ["url"],
+          "properties": { "url": { "type": "string", "minLength": 1 } }
+        },
+        "signalpilot": {
+          "type": "object",
+          "properties": {
+            "namespace": { "type": "string" },
+            "prometheus_url": { "type": "string" }
+          }
+        },
+        "notify": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["kind", "url_env"],
+            "properties": {
+              "kind": { "enum": ["slack", "google_chat", "webhook"] },
+              "url_env": {
+                "description": "Name of the environment variable that holds the webhook URL. Never the URL itself.",
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              }
+            },
+            "not": {
+              "description": "A literal webhook URL is a secret and must not be committed.",
+              "anyOf": [{ "required": ["url"] }, { "required": ["webhook_url"] }]
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "slo": {
+      "type": "object",
+      "required": ["name", "label", "metric", "threshold", "comparison"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "label": { "description": "Transaction name, or * for the whole run.", "type": "string", "minLength": 1 },
+        "metric": { "enum": ["p50", "p90", "p95", "p99", "error_rate_pct", "throughput_rps", "apdex"] },
+        "threshold": {
+          "description": "Milliseconds for percentiles, 0-100 for error_rate_pct, requests per second for throughput_rps, 0-1 for apdex.",
+          "type": "number",
+          "minimum": 0
+        },
+        "comparison": { "description": "The SLO passes when value <comparison> threshold.", "enum": ["lte", "gte"] },
+        "percentile_method": { "enum": ["nearest-rank", "linear", "ddsketch"] },
+        "window": { "enum": ["steady-state", "full"], "default": "steady-state" }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["metric"], "properties": { "metric": { "enum": ["p50", "p90", "p95", "p99"] } } },
+          "then": { "required": ["percentile_method"] }
+        },
+        {
+          "if": { "required": ["metric"], "properties": { "metric": { "const": "error_rate_pct" } } },
+          "then": { "properties": { "threshold": { "maximum": 100 } } }
+        },
+        {
+          "if": { "required": ["metric"], "properties": { "metric": { "const": "apdex" } } },
+          "then": { "properties": { "threshold": { "maximum": 1 } } }
+        }
+      ]
+    },
+    "load_profile": {
+      "description": "Declared load shape. declared_model is taken from configuration or the test plan, never inferred from behaviour; absent means unknown.",
+      "type": "object",
+      "properties": {
+        "declared_model": { "enum": ["open", "closed", "unknown"] },
+        "executor": { "type": "string" },
+        "target_users": { "type": ["integer", "null"], "minimum": 0 },
+        "target_rps": { "type": ["number", "null"], "minimum": 0 },
+        "ramp_up_s": { "type": ["number", "null"], "minimum": 0 },
+        "steady_s": { "type": ["number", "null"], "minimum": 0 }
+      }
+    }
+  }
+}
