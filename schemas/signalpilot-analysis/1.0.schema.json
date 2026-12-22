@@ -9,7 +9,8 @@
     "schema": {
       "description": "Producers of this version write perfsage.signalpilot.analysis/1.0. Any later 1.x is accepted.",
       "type": "string",
-      "pattern": "^perfsage\\.signalpilot\\.analysis/1\\.(0|[1-9][0-9]*)$"
+      "pattern": "^perfsage\\.signalpilot\\.analysis/1\\.(0|[1-9][0-9]*)$",
+      "not": { "type": "string", "pattern": "[\\r\\n]" }
     },
     "signalpilot_version": { "type": "string", "minLength": 1 },
     "analysis": { "$ref": "#/$defs/analysis" }
@@ -19,9 +20,10 @@
       "description": "RFC 3339 timestamp with a UTC offset.",
       "type": "string",
       "format": "date-time",
-      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[Tt]([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\\.[0-9]+)?([Zz]|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$"
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[Tt]([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\\.[0-9]+)?([Zz]|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+      "not": { "type": "string", "pattern": "[\\r\\n]" }
     },
-    "nullable_date_time": { "type": ["string", "null"], "format": "date-time", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[Tt]([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\\.[0-9]+)?([Zz]|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$" },
+    "nullable_date_time": { "type": ["string", "null"], "format": "date-time", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])[Tt]([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)(\\.[0-9]+)?([Zz]|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$", "not": { "type": "string", "pattern": "[\\r\\n]" } },
     "nullable_string": { "type": ["string", "null"] },
     "severity": { "enum": ["critical", "high", "medium", "low", "info"] },
     "analysis": {
@@ -50,7 +52,116 @@
         "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
         "regressions": { "type": "array", "items": { "$ref": "#/$defs/regression" } },
         "degraded": { "type": "boolean" },
-        "collection_errors": { "type": "array", "items": { "type": "string" } }
+        "collection_errors": { "$ref": "#/$defs/string_list" },
+        "revision": { "$ref": "#/$defs/nullable_string" },
+        "deploy_change": { "$ref": "#/$defs/deploy_change" },
+        "log_clusters": { "type": "array", "items": { "$ref": "#/$defs/log_cluster" } },
+        "topology": { "$ref": "#/$defs/topology" },
+        "narrative": { "type": "string" },
+        "sources_used": { "$ref": "#/$defs/string_list" },
+        "sources_succeeded": { "$ref": "#/$defs/string_list" },
+        "ai_polished": { "type": "boolean" },
+        "duration_s": { "type": ["number", "null"] }
+      }
+    },
+    "string_list": { "type": "array", "items": { "type": "string" } },
+    "string_map": { "type": "object", "additionalProperties": { "type": "string" } },
+    "env_change": {
+      "description": "[before, after] of one environment variable.",
+      "type": "array",
+      "prefixItems": [{ "$ref": "#/$defs/nullable_string" }, { "$ref": "#/$defs/nullable_string" }],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "deploy_change": {
+      "type": ["object", "null"],
+      "required": ["deployment", "namespace", "from_revision", "to_revision", "deploy_time"],
+      "properties": {
+        "deployment": { "type": "string" },
+        "namespace": { "type": "string" },
+        "from_revision": { "$ref": "#/$defs/nullable_string" },
+        "to_revision": { "type": "string" },
+        "deploy_time": { "$ref": "#/$defs/date_time" },
+        "image_diffs": { "type": "array", "items": { "$ref": "#/$defs/image_diff" } },
+        "env_diff": { "type": "object", "additionalProperties": { "$ref": "#/$defs/env_change" } },
+        "resource_diffs": { "type": "array", "items": { "$ref": "#/$defs/resource_diff" } },
+        "config_ref_changes": { "$ref": "#/$defs/string_list" },
+        "replica_diff": {
+          "description": "[before, after] replica count.",
+          "type": ["array", "null"],
+          "prefixItems": [{ "type": "integer" }, { "type": "integer" }],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "git": {
+          "type": ["object", "null"],
+          "if": { "type": "object" },
+          "then": { "$ref": "#/$defs/git_change" }
+        },
+        "pod_annotations": { "$ref": "#/$defs/string_map" },
+        "pod_labels": { "$ref": "#/$defs/string_map" }
+      }
+    },
+    "image_diff": {
+      "type": "object",
+      "required": ["from_image", "to_image", "tag_changed", "digest_changed"],
+      "properties": {
+        "from_image": { "$ref": "#/$defs/nullable_string" },
+        "to_image": { "type": "string" },
+        "tag_changed": { "type": "boolean" },
+        "digest_changed": { "type": "boolean" }
+      }
+    },
+    "resource_diff": {
+      "type": "object",
+      "required": [
+        "container",
+        "from_cpu_request",
+        "to_cpu_request",
+        "from_cpu_limit",
+        "to_cpu_limit",
+        "from_mem_request",
+        "to_mem_request",
+        "from_mem_limit",
+        "to_mem_limit"
+      ],
+      "properties": {
+        "container": { "type": "string" },
+        "from_cpu_request": { "$ref": "#/$defs/nullable_string" },
+        "to_cpu_request": { "$ref": "#/$defs/nullable_string" },
+        "from_cpu_limit": { "$ref": "#/$defs/nullable_string" },
+        "to_cpu_limit": { "$ref": "#/$defs/nullable_string" },
+        "from_mem_request": { "$ref": "#/$defs/nullable_string" },
+        "to_mem_request": { "$ref": "#/$defs/nullable_string" },
+        "from_mem_limit": { "$ref": "#/$defs/nullable_string" },
+        "to_mem_limit": { "$ref": "#/$defs/nullable_string" }
+      }
+    },
+    "topology": {
+      "type": ["object", "null"],
+      "properties": {
+        "nodes": { "type": "array", "items": { "$ref": "#/$defs/topology_node" } },
+        "edges": { "type": "array", "items": { "$ref": "#/$defs/topology_edge" } }
+      }
+    },
+    "topology_node": {
+      "type": "object",
+      "required": ["id", "kind", "name", "namespace"],
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "type": "string" },
+        "name": { "type": "string" },
+        "namespace": { "type": "string" },
+        "labels": { "$ref": "#/$defs/string_map" }
+      }
+    },
+    "topology_edge": {
+      "type": "object",
+      "required": ["from_id", "to_id", "kind"],
+      "properties": {
+        "from_id": { "type": "string" },
+        "to_id": { "type": "string" },
+        "kind": { "type": "string" }
       }
     },
     "window": {

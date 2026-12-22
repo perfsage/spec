@@ -7,7 +7,7 @@
   "required": ["version", "project"],
   "properties": {
     "version": {
-      "description": "Written as version: 0.1 (YAML number) or version: \"0.1\".",
+      "description": "0.1 may be written as a YAML number or as \"0.1\". Every later version must be a quoted string.",
       "enum": [0.1, "0.1"]
     },
     "project": { "type": "string", "minLength": 1 },
@@ -78,7 +78,8 @@
               "url_env": {
                 "description": "Name of the environment variable that holds the webhook URL. Never the URL itself.",
                 "type": "string",
-                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                "allOf": [{ "not": { "type": "string", "pattern": "[\\r\\n]" } }]
               }
             },
             "not": {
