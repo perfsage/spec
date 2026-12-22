@@ -1,3 +1,7 @@
 *.local.md
 __pycache__/
 .pytest_cache/
+.mypy_cache/
+types/rust/target/
+types/java/target/
+.cursor/

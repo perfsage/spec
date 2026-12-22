@@ -1,0 +1,5 @@
+{
+  "ack": 42,
+  "abort": true,
+  "reason": "p99 breached its SLO for 3 minutes"
+}

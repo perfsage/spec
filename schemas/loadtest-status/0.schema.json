@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "perfsage.loadtest.status/0",
+  "title": "SignalPilot load-test status response 0",
+  "description": "Response to GET /api/loadtest/runs/{run_id}. Every property is always present; analysis_id and error are null until they are known. Unknown properties are allowed.",
+  "type": "object",
+  "required": ["run_id", "state", "analysis_id", "error"],
+  "properties": {
+    "run_id": { "type": "string", "minLength": 1 },
+    "state": {
+      "title": "Run state",
+      "description": "running until the end request, analysing while the window analysis runs, then done or failed.",
+      "enum": ["running", "analysing", "done", "failed"]
+    },
+    "analysis_id": { "description": "Set once the end request is accepted; required when state is done.", "type": ["string", "null"], "minLength": 1 },
+    "error": { "description": "Why the run failed; required when state is failed.", "type": ["string", "null"], "minLength": 1 }
+  },
+  "allOf": [
+    {
+      "if": { "required": ["state"], "properties": { "state": { "const": "done" } } },
+      "then": { "properties": { "analysis_id": { "type": "string" } } }
+    },
+    {
+      "if": { "required": ["state"], "properties": { "state": { "const": "failed" } } },
+      "then": { "properties": { "error": { "type": "string" } } }
+    }
+  ]
+}

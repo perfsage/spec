@@ -1,0 +1,14 @@
+{
+  "schema": "perfsage.run-context/1.3",
+  "run_id": "01JFQZ8M2N4R6T8V0X2Z4B6D8F",
+  "project": "checkout",
+  "x_added_later": {
+    "kept": true
+  },
+  "sut": {
+    "k8s": {
+      "namespace": "shop",
+      "x_cluster": "perf-lab"
+    }
+  }
+}

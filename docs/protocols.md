@@ -2,28 +2,41 @@
 
 Contracts between products. Additive changes only; receivers ignore unknown fields.
 
+## Versioning
+
+Message ids carry only a major: `perfsage.ingest/0`, `perfsage.live.frame-ack/0`. Within a major,
+changes are additive: new optional properties, which receivers ignore until they support them.
+Anything else (removing, renaming or retyping a property, making one required, or adding a value
+to a closed enum such as the load-test `state`) needs the next major, `/1`. The JSON Schemas for
+these messages are in `schemas/`; `tools/conform.py` checks files against them.
+
 ## 1. Ingest records (`perfsage.ingest/0`)
 
-UTF-8 NDJSON, one request per line. Files are `.ndjson`, `.ndjson.gz` or `.ndjson.zst`.
+UTF-8 NDJSON, one request per line. Files are `.ndjson`, `.ndjson.gz` or `.ndjson.zst`. Integers are
+JSON integers (no fraction or exponent) within the signed 64-bit range.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `t` | integer | yes | Request **start**, Unix epoch milliseconds |
-| `e` | integer | yes | Elapsed time in milliseconds |
-| `l` | string | yes | Label (request or transaction name) |
+| `t` | integer ≥ 0 | yes | Request **start**, Unix epoch milliseconds |
+| `e` | integer ≥ 0 | yes | Elapsed time in milliseconds |
+| `l` | non-empty string | yes | Label (request or transaction name) |
 | `s` | boolean | yes | Success |
 | `c` | string | no | Response code |
 | `m` | string | no | Failure message |
-| `b` | integer | no | Bytes received |
-| `sb` | integer | no | Bytes sent |
-| `u` | integer | no | Active users at this moment, on this generator |
+| `b` | integer ≥ 0 | no | Bytes received |
+| `sb` | integer ≥ 0 | no | Bytes sent |
+| `u` | integer ≥ 0 | no | Active users at this moment, on this generator |
 | `tid` | string | no | Thread or virtual-user id |
 | `g` | string | no | Load generator id |
-| `lat` | integer | no | Time to first byte, milliseconds |
-| `con` | integer | no | Connect time, milliseconds |
+| `lat` | integer ≥ 0 | no | Time to first byte, milliseconds |
+| `con` | integer ≥ 0 | no | Connect time, milliseconds |
 
-The first line may be a header object: `{"schema": "perfsage.ingest/0", "run": <Run Context v1>}`.
+The first line of a file may be a header object: `{"schema": "perfsage.ingest/0", "run": <Run Context v1>}`.
 A line with a `schema` key is a header, never a request.
+
+A live-run frame body (section 2) is the same NDJSON with **no header line**: ingest records only.
+The run's Run Context is posted once, to `POST /api/live/runs`. `conform.py --frame ingest` checks
+frame bodies.
 
 ## 2. Live runs (served by Reveal)
 
@@ -32,7 +45,7 @@ All requests use `Authorization: Bearer <token>` with the `ingest` scope when au
 | Request | Body | Response |
 |---|---|---|
 | `POST /api/live/runs` | Run Context v1 (`run_id` required) | `201 {"id": "..."}`; the same `run_id` returns the same `id` with `200` |
-| `POST /api/live/runs/{id}/frames?seq=N` | Ingest records; `Content-Encoding: gzip`, `zstd` or none | `200 {"ack": N, "abort": false, "reason": null}` |
+| `POST /api/live/runs/{id}/frames?seq=N` | Ingest records, no header line; `Content-Encoding: gzip`, `zstd` or none | `200 {"ack": N, "abort": false, "reason": null}` |
 | `POST /api/live/runs/{id}/finish` | empty | `200 {"report_id": "..."}`; repeatable |
 | `GET /api/live/runs` | | Runs in progress |
 | `GET /api/live/runs/{id}` | | Current snapshot |

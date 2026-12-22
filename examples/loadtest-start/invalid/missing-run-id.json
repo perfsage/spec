@@ -1,0 +1,9 @@
+{
+  "schema": "perfsage.run-context/1.0",
+  "project": "checkout",
+  "sut": {
+    "k8s": {
+      "namespace": "shop"
+    }
+  }
+}

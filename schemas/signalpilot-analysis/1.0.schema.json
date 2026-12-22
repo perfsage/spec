@@ -89,7 +89,7 @@
         "replica_diff": {
           "description": "[before, after] replica count.",
           "type": ["array", "null"],
-          "prefixItems": [{ "type": "integer" }, { "type": "integer" }],
+          "prefixItems": [{ "type": "integer", "minimum": -9223372036854775808, "maximum": 9223372036854775807 }, { "type": "integer", "minimum": -9223372036854775808, "maximum": 9223372036854775807 }],
           "minItems": 2,
           "maxItems": 2
         },
@@ -172,7 +172,7 @@
         "end": { "$ref": "#/$defs/date_time" },
         "baseline_start": { "$ref": "#/$defs/date_time" },
         "baseline_end": { "$ref": "#/$defs/date_time" },
-        "step_s": { "type": "integer", "minimum": 1 }
+        "step_s": { "type": "integer", "minimum": 1, "maximum": 9223372036854775807 }
       }
     },
     "source_coverage": {
@@ -262,8 +262,8 @@
         "type": { "const": "log_cluster" },
         "fingerprint": { "type": "string" },
         "template": { "type": "string" },
-        "count_before": { "type": "integer", "minimum": 0 },
-        "count_after": { "type": "integer", "minimum": 0 },
+        "count_before": { "type": "integer", "minimum": 0, "maximum": 9223372036854775807 },
+        "count_after": { "type": "integer", "minimum": 0, "maximum": 9223372036854775807 },
         "is_new": { "type": "boolean" },
         "sample_lines": { "type": "array", "maxItems": 5, "items": { "type": "string" } },
         "category": { "$ref": "#/$defs/nullable_string" }
