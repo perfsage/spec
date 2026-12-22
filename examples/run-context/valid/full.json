@@ -1,0 +1,61 @@
+{
+  "schema": "perfsage.run-context/1.0",
+  "run_id": "01JFQZ8M2N4R6T8V0X2Z4B6D8F",
+  "project": "checkout",
+  "scenario": "peak-500u",
+  "release": {
+    "version": "1.4.3",
+    "git_sha": "9f1c2d3e4b5a69788796a5b4c3d2e1f001122334",
+    "build": "1872",
+    "source": "probe"
+  },
+  "environment": {
+    "name": "perf-lab-2",
+    "testbed_fingerprint": "sha256:2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
+    "testbed": {
+      "replicas": 3,
+      "node_type": "m6i.xlarge",
+      "limits": { "cpu": "2", "memory": "4Gi" }
+    }
+  },
+  "sut": {
+    "base_urls": ["https://checkout.perf.example.com"],
+    "k8s": {
+      "context": "perf-lab",
+      "namespace": "shop",
+      "workloads": ["checkout", "payment"]
+    }
+  },
+  "generator": {
+    "tool": "jmeter",
+    "tool_version": "5.6.3",
+    "plan_hash": "sha256:fcde2b2edba56bf408601fb721fe9b5c338d10ee429ea04fae5511b68fbf8fb9",
+    "hosts": [{ "id": "inj-1", "cpus": 8, "mem_mb": 16384, "os": "linux" }]
+  },
+  "load_profile": {
+    "declared_model": "closed",
+    "executor": "ThreadGroup",
+    "target_users": 500,
+    "target_rps": null,
+    "ramp_up_s": 300,
+    "steady_s": 1500
+  },
+  "ci": {
+    "provider": "github",
+    "pipeline_id": "1234567890",
+    "url": "https://github.com/example/checkout/actions/runs/1234567890",
+    "branch": "release/1.4",
+    "pr": "412"
+  },
+  "window": { "start": "2026-12-22T14:00:00Z", "end": "2026-12-22T14:30:00Z" },
+  "slo_ref": "perfsage.yaml#sha256:baa5a0964d3320fbc0c6a922140453c8513ea24ab8fd0577034804a967248096",
+  "tags": { "suite": "nightly" },
+  "field_sources": {
+    "release.version": "probe",
+    "release.git_sha": "ci",
+    "environment.testbed": "signalpilot",
+    "environment.name": "flag",
+    "scenario": "manual",
+    "window.start": "derived"
+  }
+}
