@@ -1,0 +1,18 @@
+---
+description: Conventions for the PerfSage shared contract repository
+alwaysApply: true
+---
+
+# perfsage-spec
+
+- Contracts are specs, not libraries: JSON Schema draft 2020-12 in `schemas/<contract>/<major.minor>.schema.json`, fixtures in `examples/<contract>/{valid,invalid}/`. No product code here.
+- Test: `make test`. TDD: add or change the fixture first and see it fail.
+- Every invalid fixture is wrong for exactly one reason, is named after it, and is listed in `INVALID` in `tests/test_schemas.py` and in `examples/README.md`.
+- Minor versions add optional properties only. Removing, renaming, retyping, requiring a field or extending a closed enum needs a new major id.
+- Never set `additionalProperties: false` or `unevaluatedProperties`.
+- Schemas stay self-contained (no cross-file `$ref`). `$defs.load_profile` must be identical in run-context and perfsage-yaml.
+- Timestamps need the `pattern` as well as `format`, because `format` is not asserted by default.
+- Nullable values use `"type": [..., "null"]`, not `anyOf`, so errors point at the real keyword.
+- `signalpilot-analysis` mirrors `SignalPilot/src/signalpilot/models.py` (read-only from here); validate a real envelope after model changes.
+- Update `docs/compatibility.md` and `CHANGELOG.md` with every contract change.
+- Local repo only: never push without the owner's say-so. `*.local.md` is ignored.
