@@ -426,11 +426,12 @@ def test_full_ingest_fixture_uses_every_record_field() -> None:
 
 
 def readme_snippet() -> dict[str, Any]:
-    text = (ROOT / "README.md").read_text(encoding="utf-8")
-    block = re.search(r"```python\n(.*?)```", text, re.S)
-    assert block is not None
+    """The schema-only validator snippet from the conformance guide, executed."""
+    text = (ROOT / "docs" / "conformance.md").read_text(encoding="utf-8")
+    blocks = [b for b in re.findall(r"```python\n(.*?)```", text, re.S) if "def assert_conforms" in b]
+    assert len(blocks) == 1, "docs/conformance.md needs exactly one python block defining assert_conforms"
     namespace: dict[str, Any] = {}
-    exec(block.group(1), namespace)
+    exec(blocks[0], namespace)
     namespace["SPEC"] = ROOT
     return namespace
 
@@ -457,3 +458,13 @@ def test_readme_snippet_checks_formats_and_finite_numbers(
     else:
         with pytest.raises((AssertionError, ValueError)):
             check(text, "schemas/run-context/1.0.schema.json")
+
+
+def test_docs_list_every_contract() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    guide = (ROOT / "docs" / "conformance.md").read_text(encoding="utf-8")
+    fixtures = (EXAMPLES / "README.md").read_text(encoding="utf-8")
+    for key, contract in conform.CONTRACTS.items():
+        assert f"`{contract.id}`" in readme, f"README.md does not list {contract.id}"
+        assert f"| `{key}` | `{contract.id}` |" in guide, f"docs/conformance.md does not list {key}"
+        assert f"## {key}\n" in fixtures, f"examples/README.md has no section for {key}"

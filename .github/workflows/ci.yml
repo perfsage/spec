@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Schemas, checker and Python types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Embedded Run Context and generated types are up to date
+        run: make check-generated
+      - name: Tests
+        run: make test
+      - name: mypy --strict
+        run: make typecheck
+      - name: Checker runs standalone on the fixtures
+        run: |
+          uv run tools/conform.py ingest examples/ingest/valid/*.ndjson
+          uv run tools/conform.py loadtest-status examples/loadtest-status/valid/*.json
+
+  python-oldest:
+    name: Python 3.10 with pydantic 2.7.0
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Tests on the oldest supported versions
+        run: >-
+          uv run --python 3.10 --with 'jsonschema[format]' --with pyyaml --with zstandard
+          --with pytest --with 'pydantic==2.7.0'
+          pytest -q tests/test_schemas.py tests/test_conform.py tests/test_types_python.py
+      - name: The Python package installs
+        run: |
+          uv venv --python 3.10 /tmp/venv
+          VIRTUAL_ENV=/tmp/venv uv pip install ./types/python
+          /tmp/venv/bin/python -c "import perfsage_spec; print(perfsage_spec.__version__)"
+
+  rust:
+    name: Rust types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: fmt, clippy and round trips
+        run: make test-rust
+
+  rust-msrv:
+    name: Rust types on 1.74 (rust-version)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.74
+      - name: Round trips
+        working-directory: types/rust
+        run: cargo test
+
+  java:
+    name: Java types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Compile with -Werror and round trips
+        run: make test-java

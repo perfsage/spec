@@ -5,16 +5,23 @@ alwaysApply: true
 
 # perfsage-spec
 
-- Contracts are specs, not libraries: JSON Schema draft 2020-12 in `schemas/<contract>/<major.minor>.schema.json`, fixtures in `examples/<contract>/{valid,invalid}/`. No product code here.
-- Test: `make test`. TDD: add or change the fixture first and see it fail.
-- Every invalid fixture is wrong for exactly one reason, is named after it, and is listed in `INVALID` in `tests/test_schemas.py` and in `examples/README.md`.
-- Minor versions add optional properties only. Removing, renaming, retyping, requiring a field or extending a closed enum needs a new major id.
+- Contracts are specs, not libraries: JSON Schema draft 2020-12 in `schemas/<contract>/<major.minor>.schema.json` (v0 wire messages: `schemas/<key>/0.schema.json`), fixtures in `examples/<contract>/{valid,invalid}/`. No product code here.
+- `docs/protocols.md` (wire protocols v0) is binding and other repos build against it: never change an existing wire shape there or in a schema. Undefined bodies (live list, snapshot, SSE) stay undefined until protocols.md specifies them.
+- Contract registry: `conform.CONTRACTS` (tools/conform.py), `SCHEMAS` + `INVALID` (tests/test_schemas.py), `codegen.CONTRACTS` (tools/codegen/__init__.py); tests assert they agree with each other and with the directories.
+- Test: `make test` (Python suite incl. drift and pydantic round trips); `make ci` runs everything (check-generated, typecheck, test-rust, test-java). TDD: add or change the fixture first and see it fail.
+- Every invalid fixture is wrong for exactly one reason, is named after it, and is listed in `INVALID` in `tests/test_schemas.py` and in `examples/README.md`. Fixture tests go through `conform.check_file`; checker-only rules use keywords like `window-order`, `blank-line`, `header-position`.
+- Shape-invalid fixtures that typed models must reject are listed in `types/rejected-fixtures.json`; value errors (minimum, pattern, format) are the schema's job, not the types'.
+- Minor versions add optional properties only. Removing, renaming, retyping, requiring a field or extending a closed enum (e.g. `generator.tool`) needs a new major id.
 - Never set `additionalProperties: false` or `unevaluatedProperties`.
-- Schemas stay self-contained (no cross-file `$ref`). `$defs.load_profile` must be identical in run-context and perfsage-yaml.
+- Schemas stay self-contained (no cross-file `$ref`). Run Context is embedded in ingest and loadtest-start `$defs.run_context` by `tools/sync_schemas.py`; edit run-context, then `make generate`. `$defs.load_profile` must be identical in run-context and perfsage-yaml.
+- Generated types: `make generate` writes `types/rust/src`, `types/python/perfsage_spec`, `types/java/src/main/java` (generator-owned; never hand-edit). Generator raises `UnsupportedSchema` on constructs it cannot map; extend `tools/codegen/model.py` rather than working around it.
+- Absent vs null: Rust `Option<Option<T>>`, Python omit-unset + `to_wire()`, Java `Optional<T>` for optional-nullable. Unknown keys survive in all three.
+- `VERSION` drives `SPEC_VERSION` and must equal Cargo.toml, pyproject and pom versions and have a CHANGELOG heading (tested).
 - Timestamps need the `pattern` and `format`; tests pass `FORMAT_CHECKER` and need `jsonschema[format]`.
 - Every anchored `pattern` also has a `not` newline pattern: Python's `$` accepts a trailing newline.
 - Unknown-key fixtures use an `x_` prefix. Numbers must be finite.
 - Nullable values use `"type": [..., "null"]`, not `anyOf`, so errors point at the real keyword.
 - `signalpilot-analysis` mirrors `SignalPilot/src/signalpilot/models.py` (read-only from here); validate a real envelope after model changes.
-- Update `docs/compatibility.md` and `CHANGELOG.md` with every contract change.
-- Local repo only: never push without the owner's say-so. `*.local.md` is ignored.
+- Update `docs/compatibility.md`, `docs/conformance.md` and `CHANGELOG.md` with every contract change; `test_docs_list_every_contract` enforces the lists.
+- Verified floors: Python 3.10 + pydantic 2.7.0, Rust 1.74, Java `--release 17` (compiled on JDK 25). CI workflow is linted with actionlint but has not run on GitHub.
+- Local repo only: never push or tag without the owner's say-so. `*.local.md` is ignored.
