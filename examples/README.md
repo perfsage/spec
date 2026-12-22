@@ -1,6 +1,6 @@
 # Fixtures
 
-`<contract>/valid/` documents must pass the schema. `<contract>/invalid/` documents are each wrong for exactly one reason; `tests/test_schemas.py` asserts the failing path and keyword. Add a new invalid fixture to the `INVALID` table in that file.
+`<contract>/valid/` documents must pass the schema. `<contract>/invalid/` documents are each wrong for exactly one reason; `tests/test_schemas.py` asserts the failing path, keyword and, for `required`, the missing property. `valid/unknown-keys.*` carry `x_` keys that consumers must preserve. Add a new invalid fixture to the `INVALID` table in that file.
 
 ## run-context
 
@@ -11,6 +11,7 @@
 | `bad-testbed-fingerprint.json` | Fingerprint is not `sha256:` plus 64 hex digits |
 | `window-without-start.json` | `window` needs `start` |
 | `timestamp-without-offset.json` | Timestamp has no UTC offset |
+| `impossible-date.json` | 30 February does not exist (needs format assertion) |
 | `unknown-field-source.json` | `field_sources` value is outside the enum |
 
 ## perfsage-yaml
@@ -34,3 +35,4 @@ Each valid case exists as YAML and as the equivalent JSON.
 | `unknown-coverage-status.json` | Status is `ok`, `partial`, `skipped` or `failed` |
 | `missing-degraded.json` | `degraded` is required |
 | `window-without-baseline.json` | A window needs all four bounds and `step_s` |
+| `malformed-log-cluster.json` | A log cluster needs `template` |

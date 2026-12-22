@@ -11,7 +11,9 @@ alwaysApply: true
 - Minor versions add optional properties only. Removing, renaming, retyping, requiring a field or extending a closed enum needs a new major id.
 - Never set `additionalProperties: false` or `unevaluatedProperties`.
 - Schemas stay self-contained (no cross-file `$ref`). `$defs.load_profile` must be identical in run-context and perfsage-yaml.
-- Timestamps need the `pattern` as well as `format`, because `format` is not asserted by default.
+- Timestamps need the `pattern` and `format`; tests pass `FORMAT_CHECKER` and need `jsonschema[format]`.
+- Every anchored `pattern` also has a `not` newline pattern: Python's `$` accepts a trailing newline.
+- Unknown-key fixtures use an `x_` prefix. Numbers must be finite.
 - Nullable values use `"type": [..., "null"]`, not `anyOf`, so errors point at the real keyword.
 - `signalpilot-analysis` mirrors `SignalPilot/src/signalpilot/models.py` (read-only from here); validate a real envelope after model changes.
 - Update `docs/compatibility.md` and `CHANGELOG.md` with every contract change.
