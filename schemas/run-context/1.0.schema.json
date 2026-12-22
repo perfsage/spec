@@ -63,8 +63,8 @@
             "required": ["id"],
             "properties": {
               "id": { "type": "string", "minLength": 1 },
-              "cpus": { "type": "integer", "minimum": 1 },
-              "mem_mb": { "type": "integer", "minimum": 1 },
+              "cpus": { "type": "integer", "minimum": 1, "maximum": 9223372036854775807 },
+              "mem_mb": { "type": "integer", "minimum": 1, "maximum": 9223372036854775807 },
               "os": { "type": "string" }
             }
           }
@@ -117,7 +117,7 @@
       "properties": {
         "declared_model": { "enum": ["open", "closed", "unknown"] },
         "executor": { "type": "string" },
-        "target_users": { "type": ["integer", "null"], "minimum": 0 },
+        "target_users": { "type": ["integer", "null"], "minimum": 0, "maximum": 9223372036854775807 },
         "target_rps": { "type": ["number", "null"], "minimum": 0 },
         "ramp_up_s": { "type": ["number", "null"], "minimum": 0 },
         "steady_s": { "type": ["number", "null"], "minimum": 0 }

@@ -57,6 +57,15 @@ Files are NDJSON. `full.ndjson` carries a header with a full Run Context and eve
 | `not-json.ndjson` | A CSV line instead of JSON |
 | `non-finite-elapsed.ndjson` | `NaN` is not JSON |
 | `duplicate-key.ndjson` | `e` appears twice in one record |
+| `integral-float-start.ndjson` | `t` is written as `1797948000000.0`; an integer has no fraction or exponent |
+| `oversized-integer.ndjson` | `t` does not fit a signed 64-bit integer |
+| `lone-surrogate.ndjson` | `m` contains the escape `\udc80`, an unpaired surrogate that is not Unicode text |
+
+`invalid-frame/` holds files that are valid ingest files but not valid live-run frame bodies; `tests/test_schemas.py` checks them with `conform.py --frame` (table `INVALID_FRAME`). The valid fixtures without a header are also valid frames.
+
+| Invalid frame | Reason |
+|---|---|
+| `header-first.ndjson` | A frame carries records only; the Run Context is posted once to `POST /api/live/runs` |
 
 ## live-run-created
 

@@ -7,7 +7,7 @@ from typing import Annotated, Any, ClassVar, Literal, Union
 
 from pydantic import Discriminator, Field, Tag
 
-from ._base import SpecModel
+from ._base import Int64, SpecModel
 from .run_context import RunContext
 
 __all__ = ["IngestHeaderSchema", "IngestHeader", "IngestRecord", "IngestLine"]
@@ -34,9 +34,9 @@ class IngestRecord(SpecModel):
     omit_when_unset: ClassVar[frozenset[str]] = frozenset({"b", "c", "con", "g", "lat", "m", "sb", "tid", "u"})
 
     #: Request start, Unix epoch milliseconds.
-    t: int
+    t: Int64
     #: Elapsed time in milliseconds.
-    e: int
+    e: Int64
     #: Label: the request or transaction name.
     l: str
     #: Success.
@@ -46,19 +46,19 @@ class IngestRecord(SpecModel):
     #: Failure message.
     m: str | None = None
     #: Bytes received.
-    b: int | None = None
+    b: Int64 | None = None
     #: Bytes sent.
-    sb: int | None = None
+    sb: Int64 | None = None
     #: Active users at this moment, on this generator.
-    u: int | None = None
+    u: Int64 | None = None
     #: Thread or virtual-user id.
     tid: str | None = None
     #: Load generator id.
     g: str | None = None
     #: Time to first byte, milliseconds.
-    lat: int | None = None
+    lat: Int64 | None = None
     #: Connect time, milliseconds.
-    con: int | None = None
+    con: Int64 | None = None
 
 
 def _ingest_line_member(value: Any) -> str:
@@ -68,7 +68,7 @@ def _ingest_line_member(value: Any) -> str:
     return type(value).__name__
 
 
-#: One line of a perfsage.ingest/0 file: UTF-8 NDJSON named .ndjson, .ndjson.gz or .ndjson.zst, also the body of a live-run frame. A line with a schema key is a header, never a request; only the first line may be a header. Every other line is one request. Unknown properties are allowed; receivers ignore them.
+#: One line of a perfsage.ingest/0 file: UTF-8 NDJSON named .ndjson, .ndjson.gz or .ndjson.zst. A line with a schema key is a header, never a request; only the first line of a file may be a header. Every other line is one request. A live-run frame body is the same NDJSON with no header line. Unknown properties are allowed; receivers ignore them.
 IngestLine = Annotated[
     Union[Annotated[IngestHeader, Tag("IngestHeader")], Annotated[IngestRecord, Tag("IngestRecord")]],
     Discriminator(_ingest_line_member),

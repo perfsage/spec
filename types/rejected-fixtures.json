@@ -27,6 +27,9 @@
     "loadtest-ended/invalid/missing-analysis-id.json",
     "loadtest-ended/invalid/null-analysis-id.json",
     "loadtest-status/invalid/unknown-state.json",
-    "loadtest-status/invalid/missing-error.json"
+    "loadtest-status/invalid/missing-error.json",
+    "ingest/invalid/integral-float-start.ndjson",
+    "ingest/invalid/oversized-integer.ndjson",
+    "ingest/invalid/lone-surrogate.ndjson"
   ]
 }

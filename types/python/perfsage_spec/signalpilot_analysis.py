@@ -7,7 +7,7 @@ from typing import Annotated, Any, ClassVar, Literal, Union
 
 from pydantic import BeforeValidator, Field
 
-from ._base import SpecModel, as_tuple
+from ._base import Int64, SpecModel, as_tuple
 
 __all__ = ["Window", "SourceCoverageStatus", "SourceCoverage", "Severity", "Target", "SignalType", "Signal", "LogClusterType", "LogCluster", "GitChangeType", "Commit", "GitChange", "FindingEvidence", "FixKind", "Fix", "Finding", "Regression", "ImageDiff", "EnvChange", "ResourceDiff", "DeployChangeReplicaDiff", "DeployChange", "TopologyNode", "TopologyEdge", "Topology", "Analysis", "SignalPilotAnalysis"]
 
@@ -19,7 +19,7 @@ class Window(SpecModel):
     end: str
     baseline_start: str
     baseline_end: str
-    step_s: int
+    step_s: Int64
 
 
 SourceCoverageStatus = Literal["ok", "partial", "skipped", "failed"]
@@ -80,8 +80,8 @@ class LogCluster(SpecModel):
     type: LogClusterType
     fingerprint: str
     template: str
-    count_before: int
-    count_after: int
+    count_before: Int64
+    count_after: Int64
     is_new: bool
     sample_lines: list[str] | None = None
     category: str | None = None
@@ -188,7 +188,7 @@ class ResourceDiff(SpecModel):
 
 
 #: [before, after] replica count.
-DeployChangeReplicaDiff = Annotated[tuple[int, int], BeforeValidator(as_tuple)]
+DeployChangeReplicaDiff = Annotated[tuple[Int64, Int64], BeforeValidator(as_tuple)]
 
 
 class DeployChange(SpecModel):

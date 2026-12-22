@@ -84,6 +84,9 @@ INVALID: dict[str, dict[str, set[tuple[str, str, str | None]]]] = {
         "not-json.ndjson": {("line 1", "json", None)},
         "non-finite-elapsed.ndjson": {("line 1: $.e", "non-finite", None)},
         "duplicate-key.ndjson": {("line 1", "duplicate-key", None)},
+        "integral-float-start.ndjson": {("line 1: $.t", "type", None)},
+        "oversized-integer.ndjson": {("line 1: $.t", "maximum", None)},
+        "lone-surrogate.ndjson": {("line 1: $.m", "surrogate", None)},
     },
     "live-run-created": {
         "missing-id.json": {("$", "required", "id")},
@@ -131,6 +134,13 @@ INVALID: dict[str, dict[str, set[tuple[str, str, str | None]]]] = {
         "missing-error.json": {("$", "required", "error")},
     },
 }
+
+
+INVALID_FRAME: dict[str, set[tuple[str, str, str | None]]] = {
+    "header-first.ndjson": {("line 1", "frame-header", None)},
+}
+
+INT64_MIN, INT64_MAX = -(2**63), 2**63 - 1
 
 
 def load(path: Path) -> Any:
@@ -468,3 +478,59 @@ def test_docs_list_every_contract() -> None:
         assert f"`{contract.id}`" in readme, f"README.md does not list {contract.id}"
         assert f"| `{key}` | `{contract.id}` |" in guide, f"docs/conformance.md does not list {key}"
         assert f"## {key}\n" in fixtures, f"examples/README.md has no section for {key}"
+
+
+def test_every_invalid_fixture_is_explained_in_the_fixture_readme() -> None:
+    fixtures_readme = (EXAMPLES / "README.md").read_text(encoding="utf-8")
+    for contract, cases in INVALID.items():
+        for name in cases:
+            assert f"| `{name}` |" in fixtures_readme, f"examples/README.md does not explain {contract}/{name}"
+    for name in INVALID_FRAME:
+        assert f"| `{name}` |" in fixtures_readme, f"examples/README.md does not explain invalid-frame/{name}"
+
+
+@pytest.mark.parametrize("contract", SCHEMAS)
+def test_every_integer_fits_a_signed_64_bit_integer(contract: str) -> None:
+    schema = schema_for(contract)
+    integers = [
+        node
+        for node in subschemas(schema)
+        if node.get("type") == "integer" or (isinstance(node.get("type"), list) and "integer" in node["type"])
+    ]
+    for node in integers:
+        assert node.get("maximum") == INT64_MAX, node
+        assert node.get("minimum", INT64_MIN) >= INT64_MIN, node
+        assert "minimum" in node, node
+
+
+def test_frame_fixtures_are_registered() -> None:
+    assert {p.name for p in (EXAMPLES / "ingest" / "invalid-frame").iterdir()} == set(INVALID_FRAME)
+
+
+@pytest.mark.parametrize("name", sorted(INVALID_FRAME))
+def test_invalid_frame_fails_in_frame_mode_only(name: str) -> None:
+    path = EXAMPLES / "ingest" / "invalid-frame" / name
+    assert conform.check_file("ingest", path).errors == []
+    report = conform.check_file("ingest", path, frame=True)
+    assert {(p.location, p.keyword, p.missing) for p in report.errors} == INVALID_FRAME[name]
+
+
+@pytest.mark.parametrize("path", fixtures("ingest", "valid"), ids=case_id)
+def test_valid_ingest_fixtures_are_valid_frames_unless_they_have_a_header(path: Path) -> None:
+    has_header = "schema" in load(path)[0]
+    keywords = {p.keyword for p in conform.check_file("ingest", path, frame=True).errors}
+    assert keywords == ({"frame-header"} if has_header else set())
+
+
+@pytest.mark.parametrize(("target_users", "conforms"), [("5", True), ("5.0", False), ("true", False)])
+def test_guide_snippet_counts_only_true_integers(target_users: str, conforms: bool) -> None:
+    text = (
+        '{"schema": "perfsage.run-context/1.0", "run_id": "r", "project": "p", '
+        f'"load_profile": {{"target_users": {target_users}}}}}'
+    )
+    check = readme_snippet()["assert_conforms"]
+    if conforms:
+        check(text, "schemas/run-context/1.0.schema.json")
+    else:
+        with pytest.raises(AssertionError):
+            check(text, "schemas/run-context/1.0.schema.json")

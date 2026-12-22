@@ -7,7 +7,7 @@ from typing import Annotated, ClassVar, Literal, Union
 
 from pydantic import AfterValidator
 
-from ._base import SpecModel
+from ._base import Int64, SpecModel
 
 __all__ = ["Version", "ScenarioTool", "LoadProfileDeclaredModel", "LoadProfile", "Scenario", "EnvironmentK8s", "EnvironmentVersionProbe", "Environment", "SloMetric", "SloComparison", "SloPercentileMethod", "SloWindow", "Slo", "IntegrationsReveal", "IntegrationsSignalpilot", "IntegrationsNotifyKind", "IntegrationsNotify", "Integrations", "PerfsageYaml"]
 
@@ -39,7 +39,7 @@ class LoadProfile(SpecModel):
 
     declared_model: LoadProfileDeclaredModel | None = None
     executor: str | None = None
-    target_users: int | None = None
+    target_users: Int64 | None = None
     target_rps: float | None = None
     ramp_up_s: float | None = None
     steady_s: float | None = None

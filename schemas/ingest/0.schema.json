@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "perfsage.ingest/0",
   "title": "PerfSage ingest line 0",
-  "description": "One line of a perfsage.ingest/0 file: UTF-8 NDJSON named .ndjson, .ndjson.gz or .ndjson.zst, also the body of a live-run frame. A line with a schema key is a header, never a request; only the first line may be a header. Every other line is one request. Unknown properties are allowed; receivers ignore them.",
+  "description": "One line of a perfsage.ingest/0 file: UTF-8 NDJSON named .ndjson, .ndjson.gz or .ndjson.zst. A line with a schema key is a header, never a request; only the first line of a file may be a header. Every other line is one request. A live-run frame body is the same NDJSON with no header line. Unknown properties are allowed; receivers ignore them.",
   "type": "object",
   "if": {
     "required": [
@@ -48,12 +48,14 @@
         "t": {
           "description": "Request start, Unix epoch milliseconds.",
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9223372036854775807
         },
         "e": {
           "description": "Elapsed time in milliseconds.",
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9223372036854775807
         },
         "l": {
           "description": "Label: the request or transaction name.",
@@ -75,17 +77,20 @@
         "b": {
           "description": "Bytes received.",
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9223372036854775807
         },
         "sb": {
           "description": "Bytes sent.",
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9223372036854775807
         },
         "u": {
           "description": "Active users at this moment, on this generator.",
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9223372036854775807
         },
         "tid": {
           "description": "Thread or virtual-user id.",
@@ -98,12 +103,14 @@
         "lat": {
           "description": "Time to first byte, milliseconds.",
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9223372036854775807
         },
         "con": {
           "description": "Connect time, milliseconds.",
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9223372036854775807
         }
       },
       "not": {
@@ -247,11 +254,13 @@
                   },
                   "cpus": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "maximum": 9223372036854775807
                   },
                   "mem_mb": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "maximum": 9223372036854775807
                   },
                   "os": {
                     "type": "string"
@@ -366,7 +375,8 @@
             "integer",
             "null"
           ],
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9223372036854775807
         },
         "target_rps": {
           "type": [

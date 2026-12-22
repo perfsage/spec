@@ -76,7 +76,7 @@ pub struct IngestRecord {
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
-/// One line of a perfsage.ingest/0 file: UTF-8 NDJSON named .ndjson, .ndjson.gz or .ndjson.zst, also the body of a live-run frame. A line with a schema key is a header, never a request; only the first line may be a header. Every other line is one request. Unknown properties are allowed; receivers ignore them.
+/// One line of a perfsage.ingest/0 file: UTF-8 NDJSON named .ndjson, .ndjson.gz or .ndjson.zst. A line with a schema key is a header, never a request; only the first line of a file may be a header. Every other line is one request. A live-run frame body is the same NDJSON with no header line. Unknown properties are allowed; receivers ignore them.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(untagged)]
 #[allow(clippy::large_enum_variant)]

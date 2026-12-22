@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import gzip
+import json
+import random
 import subprocess
 import sys
+import tracemalloc
 from pathlib import Path
+from typing import Any
 
 import conform
 import pytest
+import yaml
 import zstandard
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -206,3 +211,205 @@ def test_spec_dir_can_point_at_a_vendored_copy(tmp_path: Path) -> None:
     path = EXAMPLES / "live-frame-ack" / "valid" / "minimal.json"
     assert conform.main(["--spec-dir", str(vendored), "live-frame-ack", str(path)]) == 0
     assert conform.main(["--spec-dir", str(tmp_path / "nowhere"), "live-frame-ack", str(path)]) == 2
+
+
+def test_integral_floats_are_not_integers_in_any_contract(tmp_path: Path) -> None:
+    path = tmp_path / "ack.json"
+    path.write_text('{"ack": 3.0, "abort": false, "reason": null}', encoding="utf-8")
+    assert problems(conform.check_file("live-frame-ack", path)) == {("$.ack", "type")}
+
+
+def test_booleans_are_not_integers(tmp_path: Path) -> None:
+    path = tmp_path / "ack.json"
+    path.write_text('{"ack": true, "abort": false, "reason": null}', encoding="utf-8")
+    assert problems(conform.check_file("live-frame-ack", path)) == {("$.ack", "type")}
+
+
+def test_lone_surrogates_in_keys_are_rejected(tmp_path: Path) -> None:
+    path = tmp_path / "run.ndjson"
+    path.write_text('{"t":1797948000000,"e":182,"l":"GET /cart","s":true,"x_\\ud800":1}\n', encoding="utf-8")
+    assert {p.keyword for p in conform.check_file("ingest", path).errors} == {"surrogate"}
+
+
+def test_a_surrogate_pair_is_one_valid_character(tmp_path: Path) -> None:
+    path = tmp_path / "run.ndjson"
+    path.write_text('{"t":1797948000000,"e":182,"l":"GET /\\ud83d\\ude00","s":true}\n', encoding="utf-8")
+    assert conform.check_file("ingest", path).errors == []
+
+
+def test_overflowing_numbers_are_named_as_such(tmp_path: Path) -> None:
+    path = tmp_path / "run.ndjson"
+    path.write_text('{"t":1797948000000,"e":1e400,"l":"GET /cart","s":true}\n', encoding="utf-8")
+    [problem] = conform.check_file("ingest", path).errors
+    assert (problem.location, problem.keyword) == ("line 1: $.e", "non-finite")
+    assert "overflows a 64-bit float" in problem.message
+
+
+@pytest.mark.parametrize("suffix", [".json", ".ndjson"])
+def test_deep_nesting_is_a_json_problem_not_a_crash(tmp_path: Path, suffix: str) -> None:
+    path = tmp_path / f"deep{suffix}"
+    path.write_text("[" * 100_000 + "\n", encoding="utf-8")
+    contract = "ingest" if suffix == ".ndjson" else "run-context"
+    [problem] = conform.check_file(contract, path).errors
+    assert problem.keyword == "json"
+    assert "nested too deeply" in problem.message
+
+
+def test_deeply_nested_valid_json_is_reported_not_raised(tmp_path: Path) -> None:
+    path = tmp_path / "context.json"
+    nested = "[" * 5000 + "]" * 5000
+    path.write_text(
+        '{"schema":"perfsage.run-context/1.0","run_id":"r","project":"p","x_deep":' + nested + "}", encoding="utf-8"
+    )
+    [problem] = conform.check_file("run-context", path).errors
+    assert (problem.location, problem.keyword) == ("file", "json")
+    assert "nested too deeply" in problem.message
+
+
+def test_duplicate_keys_in_yaml_are_rejected(tmp_path: Path) -> None:
+    path = tmp_path / "perfsage.yaml"
+    path.write_text("version: 0.1\nproject: p\nproject: q\n", encoding="utf-8")
+    [problem] = conform.check_file("perfsage-yaml", path).errors
+    assert (problem.location, problem.keyword) == ("file", "duplicate-key")
+    assert "'project'" in problem.message and "line 3" in problem.message
+
+
+def test_yaml_merge_keys_are_not_duplicates(tmp_path: Path) -> None:
+    path = tmp_path / "perfsage.yaml"
+    path.write_text(
+        "version: 0.1\nproject: p\nx_base: &base {label: '*', comparison: gte}\n"
+        "slos:\n  - <<: *base\n    name: a\n    metric: throughput_rps\n    threshold: 5\n",
+        encoding="utf-8",
+    )
+    assert conform.check_file("perfsage-yaml", path).errors == []
+
+
+def test_errors_are_capped_per_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "run.ndjson"
+    path.write_bytes(b'{"t":-1,"e":182,"l":"GET /cart","s":true}\n' * 250)
+    report = conform.check_file("ingest", path)
+    assert len(report.errors) == conform.MAX_ERRORS == 100
+    assert report.suppressed == 150
+    assert conform.main(["ingest", str(path)]) == 1
+    out = capsys.readouterr().out
+    assert out.count("FAIL ") == 101
+    assert f"FAIL {path}: +150 more problems" in out
+
+
+def test_carriage_returns_inside_a_line_are_not_line_breaks(tmp_path: Path) -> None:
+    path = tmp_path / "run.ndjson"
+    path.write_bytes(b'{"t":1797948000000,\r"e":182,"l":"GET /cart","s":true}\r\n')
+    report = conform.check_file("ingest", path)
+    assert report.errors == []
+    assert report.documents == 1
+
+
+def test_invalid_utf8_names_its_line(tmp_path: Path) -> None:
+    path = tmp_path / "run.ndjson"
+    path.write_bytes(RECORD + b'{"t":1797948000000,"e":182,"l":"GET /caf\xe9","s":true}\n')
+    [problem] = conform.check_file("ingest", path).errors
+    assert (problem.location, problem.keyword) == ("file", "encoding")
+    assert "line 2" in problem.message
+
+
+def test_truncated_gzip_is_a_compression_error(tmp_path: Path) -> None:
+    path = tmp_path / "run.ndjson.gz"
+    path.write_bytes(gzip.compress(FULL_INGEST.read_bytes() * 50)[:-20])
+    assert ("file", "compression") in problems(conform.check_file("ingest", path))
+
+
+@pytest.mark.parametrize("suffix", [".ndjson", ".ndjson.gz", ".ndjson.zst"])
+def test_large_ingest_files_are_streamed_with_bounded_memory(tmp_path: Path, suffix: str) -> None:
+    records = 4000
+    line = b'{"t":1797948000000,"e":182,"l":"GET /cart","s":false,"m":"' + b"x" * 2000 + b'"}\n'
+    data = line * records
+    path = tmp_path / f"big{suffix}"
+    if suffix == ".ndjson.gz":
+        path.write_bytes(gzip.compress(data, compresslevel=1))
+    elif suffix == ".ndjson.zst":
+        with path.open("wb") as out, zstandard.ZstdCompressor().stream_writer(out) as writer:
+            writer.write(data)
+    else:
+        path.write_bytes(data)
+    tracemalloc.start()
+    try:
+        report = conform.check_file("ingest", path)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert report.errors == []
+    assert report.documents == records
+    assert len(data) > 8_000_000
+    assert peak < 2_000_000, f"peak {peak} bytes while checking {len(data)} bytes"
+
+
+def test_frame_mode_rejects_a_header_on_any_line(tmp_path: Path) -> None:
+    path = tmp_path / "frame.ndjson"
+    path.write_bytes(RECORD + b'{"schema":"perfsage.ingest/0"}\n')
+    assert problems(conform.check_file("ingest", path, frame=True)) == {("line 2", "frame-header")}
+
+
+def test_frame_mode_is_only_for_ingest(capsys: pytest.CaptureFixture[str]) -> None:
+    path = EXAMPLES / "live-frame-ack" / "valid" / "minimal.json"
+    with pytest.raises(ValueError, match="ingest"):
+        conform.check_file("live-frame-ack", path, frame=True)
+    assert conform.main(["--frame", "live-frame-ack", str(path)]) == 2
+    assert "--frame" in capsys.readouterr().err
+
+
+def test_main_frame_mode(capsys: pytest.CaptureFixture[str]) -> None:
+    header_first = EXAMPLES / "ingest" / "invalid-frame" / "header-first.ndjson"
+    records_only = EXAMPLES / "ingest" / "valid" / "minimal.ndjson"
+    assert conform.main(["--frame", "ingest", str(records_only)]) == 0
+    assert conform.main(["--frame", "ingest", str(header_first)]) == 1
+    assert "[frame-header]" in capsys.readouterr().out
+
+
+def fixture_documents(contract: str) -> list[Any]:
+    documents: list[Any] = []
+    for kind in ("valid", "invalid"):
+        for path in sorted((EXAMPLES / contract / kind).iterdir()):
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for chunk in text.splitlines() if path.suffix == ".ndjson" else [text]:
+                try:
+                    documents.append(yaml.safe_load(chunk) if path.suffix == ".yaml" else json.loads(chunk))
+                except (ValueError, yaml.YAMLError):
+                    continue
+    return documents
+
+
+@pytest.mark.parametrize("contract", sorted(conform.CONTRACTS))
+def test_quick_check_never_disagrees_with_the_validator_on_fixtures(contract: str) -> None:
+    schema = conform.load_schema(ROOT, conform.CONTRACTS[contract])
+    quick = conform.compile_quick(schema)
+    validator = conform.make_validator(schema)
+    for document in fixture_documents(contract):
+        assert quick(document) in (None, validator.is_valid(document)), document
+
+
+def test_quick_check_decides_random_ingest_lines_exactly_like_the_validator() -> None:
+    schema = conform.load_schema(ROOT, conform.CONTRACTS["ingest"])
+    quick = conform.compile_quick(schema)
+    validator = conform.make_validator(schema)
+    values: list[object] = [0, 1, -1, 1.0, 1.5, 2**63 - 1, 2**63, True, False, "", "GET /cart", None, [], {}]
+    keys = ["t", "e", "l", "s", "c", "m", "b", "sb", "u", "tid", "g", "lat", "con", "x_extra"]
+    generator = random.Random(20261223)
+    decided = 0
+    for _ in range(5000):
+        document: dict[str, Any] = {key: generator.choice(values) for key in generator.sample(keys, generator.randint(0, len(keys)))}
+        if generator.random() < 0.5:
+            document.update({"t": 1797948000000, "e": 12, "l": "GET /cart", "s": True})
+        verdict = quick(document)
+        if verdict is not None:
+            decided += 1
+            assert verdict == validator.is_valid(document), document
+    assert decided == 5000
+
+
+def test_quick_check_accepts_every_valid_ingest_record() -> None:
+    quick = conform.compile_quick(conform.load_schema(ROOT, conform.CONTRACTS["ingest"]))
+    for path in sorted((EXAMPLES / "ingest" / "valid").iterdir()):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            document = json.loads(line)
+            if "schema" not in document:
+                assert quick(document) is True, line

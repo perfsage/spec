@@ -21,17 +21,18 @@ A **consumer** conforms when it:
 uv run perfsage-spec/tools/conform.py --list
 uv run perfsage-spec/tools/conform.py ingest out/results.ndjson.zst
 uv run perfsage-spec/tools/conform.py run-context out/run-context.json
+uv run perfsage-spec/tools/conform.py --frame ingest captured-frame-body.ndjson
 uv run perfsage-spec/tools/conform.py --spec-dir vendor/perfsage-spec loadtest-status status.json
 ```
 
-Without `uv`: `pip install 'jsonschema[format]>=4.18' 'pyyaml>=6.0' 'zstandard>=0.22'`, then `python tools/conform.py ...`.
+Without `uv`: `pip install 'jsonschema[format]>=4.18' 'pyyaml>=6.0.1' 'zstandard>=0.22'`, then `python tools/conform.py ...`.
 
 | Contract key | Id | File it checks |
 |---|---|---|
 | `run-context` | `perfsage.run-context/1.0` | Run Context JSON |
 | `perfsage-yaml` | `perfsage.perfsage-yaml/0.1` | `perfsage.yaml` (YAML or JSON) |
 | `signalpilot-analysis` | `perfsage.signalpilot.analysis/1.0` | `signalpilot analyze --format json` stdout |
-| `ingest` | `perfsage.ingest/0` | `.ndjson`, `.ndjson.gz` or `.ndjson.zst` results file, or one live-run frame body |
+| `ingest` | `perfsage.ingest/0` | `.ndjson`, `.ndjson.gz` or `.ndjson.zst` results file; with `--frame`, one live-run frame body (records only, no header) |
 | `live-run-created` | `perfsage.live.run-created/0` | Response to `POST /api/live/runs` |
 | `live-frame-ack` | `perfsage.live.frame-ack/0` | Response to `POST /api/live/runs/{id}/frames` |
 | `live-run-finished` | `perfsage.live.run-finished/0` | Response to `POST /api/live/runs/{id}/finish` |
@@ -45,18 +46,20 @@ Wire protocols v0 ([protocols.md](protocols.md)) also lists `GET /api/live/runs`
 
 ### What it checks
 
-Beyond the JSON Schema, with `date-time` format assertion turned on:
+Beyond the JSON Schema, with `date-time` format assertion turned on and only true integers counting as `integer` (`12.0` is a number, not an integer; JSON Schema validators accept it by default):
 
 | Rule (`[keyword]` in the output) | Applies to |
 |---|---|
 | `file-extension`: `.ndjson`, `.ndjson.gz` or `.ndjson.zst`; compression matches the suffix | ingest |
 | `compression`: the gzip or zstd stream decodes completely | ingest |
 | `encoding`: strict UTF-8, no byte-order mark | all |
-| `json`: every document (every line, for ingest) is one JSON value | all |
-| `duplicate-key`: no object repeats a key | all |
-| `non-finite`: no `NaN`, `Infinity` or `-Infinity`, including YAML `.nan` and `.inf` | all |
+| `json`: every document (every line, for ingest) is one JSON value, nested no deeper than Python's recursion limit allows | all |
+| `duplicate-key`: no object repeats a key (JSON objects and YAML mappings) | all |
+| `non-finite`: no `NaN`, `Infinity` or `-Infinity` (including YAML `.nan` and `.inf`), and no number that overflows a 64-bit float, such as `1e400` | all |
+| `surrogate`: no string or key with an escaped unpaired surrogate such as `"\udc80"` | all |
 | `blank-line`: no empty lines; the last line may or may not end in a newline, and CRLF is accepted | ingest |
 | `header-position`: a line with a `schema` key appears only as line 1 | ingest |
+| `frame-header`: with `--frame`, no line has a `schema` key; frames carry records only | ingest with `--frame` |
 | `window-order`: `window.end` is not before `window.start`, compared as instants (offsets applied) | Run Context, wherever it appears |
 | `no-records` (warning): the file holds no request lines | ingest |
 | `unknown-key` (warning): a key the contract does not define | perfsage.yaml |
@@ -71,7 +74,11 @@ FAIL out/bad.ndjson: line 3: $.e: -4 is less than the minimum of 0 [minimum]
 warn perfsage.yaml: $.slo: 'slo' is not defined by the contract; check for a typo [unknown-key]
 ```
 
-Exit status `0` when every file conforms (warnings do not fail), `1` when at least one does not, `2` for a usage or I/O error such as an unknown contract key or a missing file.
+At most 100 problems are listed per file; the rest are counted on one last line, `FAIL out/bad.ndjson: +N more problems`.
+
+Exit status `0` when every file conforms (warnings do not fail), `1` when at least one does not, `2` for a usage or I/O error such as an unknown contract key, a missing file or `--frame` with a contract other than `ingest`.
+
+Ingest files are streamed line by line, gzip and zstd included, so memory does not grow with the file. Measured on an Apple M1 with Python 3.13: 1 000 000 valid records (71 MB uncompressed) took 11 s with a 35 MB peak resident set; the gzip (5 MB) and zstd (4 MB) copies of the same file took 17 to 18 s with 35 to 38 MB. Lines that fail go through the full JSON Schema validator for exact messages and are slower.
 
 ## Running it in CI
 
@@ -124,15 +131,22 @@ def test_reads_every_valid_ingest_fixture(path: Path) -> None:
 
 ### Validating without the checker
 
-Inside a test suite you may prefer to call a validator directly. Apply the same schema with format assertion on, and reject non-finite numbers yourself; the extra rules in the table above (duplicate keys, window order, NDJSON framing) are then yours to cover.
+Inside a test suite you may prefer to call a validator directly. Apply the same schema with format assertion on and the strict integer type, and reject non-finite numbers yourself; the other rules in the table above (duplicate keys, surrogates, window order, NDJSON framing) are then yours to cover.
 
 ```python
 import json
 from pathlib import Path
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, validators
 
 SPEC = Path("perfsage-spec")
+# 12.0 is not an integer in any PerfSage contract; JSON Schema's default type checker accepts it.
+StrictValidator = validators.extend(
+    Draft202012Validator,
+    type_checker=Draft202012Validator.TYPE_CHECKER.redefine(
+        "integer", lambda _, value: isinstance(value, int) and not isinstance(value, bool)
+    ),
+)
 
 
 def reject_non_finite(token: str) -> float:
@@ -143,7 +157,7 @@ def assert_conforms(text: str, schema_path: str) -> None:
     """Check a produced JSON document; needs ``jsonschema[format]``."""
     document = json.loads(text, parse_constant=reject_non_finite)
     schema = json.loads((SPEC / schema_path).read_text(encoding="utf-8"))
-    validator = Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
+    validator = StrictValidator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
     errors = [f"{e.json_path}: {e.message}" for e in validator.iter_errors(document)]
     assert not errors, f"document does not conform to {schema_path}: {errors}"
 ```
@@ -180,6 +194,25 @@ Unknown keys are kept in every language: `extra` (Rust), pydantic extras (Python
 | `loadtest-status` | `loadtest::RunStatus` | `loadtest.RunStatus` | `loadtest.RunStatus` |
 
 `loadtest-start` requires `sut.k8s.namespace`, which Run Context leaves optional; the types cannot express that, so check it (or run the schema) before calling SignalPilot. An empty `loadtest-end` body has no type; treat it as an `EndRequest` with no `end`.
+
+### Where the languages differ
+
+Measured with the round-trip suites and probes against the generated types in 0.1.0:
+
+| Input | Rust (serde_json) | Python (pydantic) | Java (`PerfsageJson.newMapper()`) |
+|---|---|---|---|
+| Duplicate key in an object | rejected for a field the struct defines; accepted (last wins) for unknown properties, and for every key inside `IngestLine` and the other unions, which parse through `serde_json::Value` | accepted (last wins) | rejected |
+| `12.0` or `12.7` for an integer | rejected | rejected | rejected |
+| Integer from 2^63 to 2^64 − 1 (outside the schema's range) | accepted by `u64` fields (those with `minimum >= 0`), rejected by `i64` fields | rejected | rejected |
+| Integer above 2^64 − 1 | rejected | rejected | rejected |
+| Escaped unpaired surrogate in a string value | rejected | rejected | rejected |
+| Escaped unpaired surrogate in a key or inside an unknown property | rejected | rejected | accepted |
+
+Which duplicate value a reader keeps is not part of the contract: producers must never write duplicates, and `conform.py` rejects them.
+
+Use the generated `PerfsageJson.newMapper()` in Java. A plain `new ObjectMapper()` reads `{"ack": 12.7}` as `12`, accepts duplicate keys (the last wins), and without `Jdk8Module` drops a `null` `window.end` when it writes the object back, turning "still running" into "absent".
+
+In Rust, `IngestLine` decides header or record by parsing each line into a `serde_json::Value` first and then into the chosen struct: two passes per line. That is fine for tools and tests. A hot ingest path such as Reveal's should parse records directly into `IngestRecord` and treat only line 1 as a possible header.
 
 ### Reading an ingest file
 

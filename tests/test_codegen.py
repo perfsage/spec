@@ -110,3 +110,14 @@ def test_changelog_has_an_entry_for_the_version() -> None:
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert re.search(rf"^## \[?{re.escape(version)}\]?", changelog, re.MULTILINE), version
+
+
+def test_python_ints_are_bounded_like_the_schema() -> None:
+    from perfsage_spec.ingest import IngestRecord
+    from pydantic import ValidationError
+
+    record = {"t": 2**63 - 1, "e": 0, "l": "a", "s": True}
+    assert IngestRecord.model_validate(record).t == 2**63 - 1
+    with pytest.raises(ValidationError):
+        IngestRecord.model_validate({**record, "t": 2**63})
+

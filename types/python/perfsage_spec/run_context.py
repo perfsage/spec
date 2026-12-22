@@ -7,7 +7,7 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import Field
 
-from ._base import SpecModel
+from ._base import Int64, SpecModel
 
 __all__ = ["ReleaseSource", "Release", "Environment", "SutK8s", "Sut", "GeneratorTool", "GeneratorHost", "Generator", "LoadProfileDeclaredModel", "LoadProfile", "Ci", "Window", "FieldSource", "RunContext"]
 
@@ -64,8 +64,8 @@ class GeneratorHost(SpecModel):
     omit_when_unset: ClassVar[frozenset[str]] = frozenset({"cpus", "mem_mb", "os"})
 
     id: str
-    cpus: int | None = None
-    mem_mb: int | None = None
+    cpus: Int64 | None = None
+    mem_mb: Int64 | None = None
     os: str | None = None
 
 
@@ -90,7 +90,7 @@ class LoadProfile(SpecModel):
 
     declared_model: LoadProfileDeclaredModel | None = None
     executor: str | None = None
-    target_users: int | None = None
+    target_users: Int64 | None = None
     target_rps: float | None = None
     ramp_up_s: float | None = None
     steady_s: float | None = None

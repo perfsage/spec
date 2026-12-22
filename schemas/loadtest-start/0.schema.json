@@ -167,11 +167,13 @@
                   },
                   "cpus": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "maximum": 9223372036854775807
                   },
                   "mem_mb": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "maximum": 9223372036854775807
                   },
                   "os": {
                     "type": "string"
@@ -286,7 +288,8 @@
             "integer",
             "null"
           ],
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9223372036854775807
         },
         "target_rps": {
           "type": [
