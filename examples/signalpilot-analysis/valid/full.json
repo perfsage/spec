@@ -7,7 +7,88 @@
     "namespace": "shop",
     "deployment": "checkout",
     "revision": "7",
-    "deploy_change": null,
+    "deploy_change": {
+      "deployment": "checkout",
+      "namespace": "shop",
+      "from_revision": "6",
+      "to_revision": "7",
+      "deploy_time": "2026-12-22T13:55:00Z",
+      "image_diffs": [
+        {
+          "from_image": "shop/checkout:1.4.2",
+          "to_image": "shop/checkout:1.4.3",
+          "tag_changed": true,
+          "digest_changed": true
+        }
+      ],
+      "env_diff": {
+        "DB_POOL_SIZE": [
+          "20",
+          "10"
+        ],
+        "FEATURE_X": [
+          null,
+          "on"
+        ]
+      },
+      "resource_diffs": [
+        {
+          "container": "app",
+          "from_cpu_request": "500m",
+          "to_cpu_request": "500m",
+          "from_cpu_limit": "2",
+          "to_cpu_limit": "1",
+          "from_mem_request": null,
+          "to_mem_request": null,
+          "from_mem_limit": "4Gi",
+          "to_mem_limit": "4Gi"
+        }
+      ],
+      "config_ref_changes": [
+        "configmap/checkout-config"
+      ],
+      "replica_diff": [
+        3,
+        3
+      ],
+      "git": {
+        "type": "git_change",
+        "repo": "example/checkout",
+        "from_sha": "1a2b3c4",
+        "to_sha": "9f1c2d3",
+        "commits": [
+          {
+            "sha": "9f1c2d3",
+            "author": "dev@example.com",
+            "message": "Lower the CPU limit",
+            "files_changed": [
+              "deploy/checkout.yaml"
+            ],
+            "ts": "2026-12-22T12:00:00Z"
+          }
+        ],
+        "suspect_commits": [
+          {
+            "sha": "9f1c2d3",
+            "author": "dev@example.com",
+            "message": "Lower the CPU limit",
+            "files_changed": [
+              "deploy/checkout.yaml"
+            ],
+            "ts": "2026-12-22T12:00:00Z"
+          }
+        ],
+        "suspect_files": [
+          "deploy/checkout.yaml"
+        ]
+      },
+      "pod_annotations": {
+        "app.kubernetes.io/version": "1.4.3"
+      },
+      "pod_labels": {
+        "app": "checkout"
+      }
+    },
     "regressions": [
       {
         "metric": "cpu_throttled",
@@ -18,8 +99,47 @@
         "is_regression": true
       }
     ],
-    "log_clusters": [],
-    "topology": null,
+    "log_clusters": [
+      {
+        "type": "log_cluster",
+        "fingerprint": "c41f",
+        "template": "request timed out after <*> ms",
+        "count_before": 0,
+        "count_after": 118,
+        "is_new": true,
+        "sample_lines": [
+          "request timed out after 3000 ms"
+        ],
+        "category": "timeout"
+      }
+    ],
+    "topology": {
+      "nodes": [
+        {
+          "id": "shop/Deployment/checkout",
+          "kind": "Deployment",
+          "name": "checkout",
+          "namespace": "shop",
+          "labels": {
+            "app": "checkout"
+          }
+        },
+        {
+          "id": "shop/Service/checkout",
+          "kind": "Service",
+          "name": "checkout",
+          "namespace": "shop",
+          "labels": {}
+        }
+      ],
+      "edges": [
+        {
+          "from_id": "shop/Service/checkout",
+          "to_id": "shop/Deployment/checkout",
+          "kind": "selects"
+        }
+      ]
+    },
     "findings": [
       {
         "id": "f-1",
