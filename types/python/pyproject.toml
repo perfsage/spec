@@ -1,0 +1,18 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "perfsage-spec"
+version = "0.1.0"
+description = "pydantic types for the PerfSage shared contracts, generated from the perfsage-spec JSON Schemas"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = ["pydantic>=2.7"]
+
+[project.urls]
+Repository = "https://github.com/perfsage/spec"
+
+[tool.hatch.build.targets.wheel]
+packages = ["perfsage_spec"]

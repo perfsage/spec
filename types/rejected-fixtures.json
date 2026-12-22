@@ -1,0 +1,32 @@
+{
+  "description": "Invalid fixtures whose error is one of shape (a missing required field, a wrong JSON type, a value outside a closed enum or const, an unknown union tag). Parsing them into the generated types must fail in every language. Value constraints such as minimum, minLength, pattern and format are enforced by the JSON Schemas, not by the types.",
+  "fixtures": [
+    "run-context/invalid/missing-run-id.json",
+    "run-context/invalid/unknown-field-source.json",
+    "signalpilot-analysis/invalid/missing-degraded.json",
+    "signalpilot-analysis/invalid/unknown-evidence-type.json",
+    "signalpilot-analysis/invalid/unknown-coverage-status.json",
+    "signalpilot-analysis/invalid/malformed-log-cluster.json",
+    "signalpilot-analysis/invalid/window-without-baseline.json",
+    "ingest/invalid/missing-success.ndjson",
+    "ingest/invalid/fractional-start.ndjson",
+    "ingest/invalid/success-as-string.ndjson",
+    "ingest/invalid/unsupported-header-version.ndjson",
+    "ingest/invalid/header-run-without-run-id.ndjson",
+    "live-run-created/invalid/missing-id.json",
+    "live-run-created/invalid/numeric-id.json",
+    "live-frame-ack/invalid/missing-reason.json",
+    "live-frame-ack/invalid/fractional-ack.json",
+    "live-frame-ack/invalid/abort-as-string.json",
+    "live-run-finished/invalid/missing-report-id.json",
+    "live-run-finished/invalid/null-report-id.json",
+    "loadtest-start/invalid/missing-run-id.json",
+    "loadtest-end/invalid/epoch-end.json",
+    "loadtest-end/invalid/array-body.json",
+    "loadtest-started/invalid/numeric-run-id.json",
+    "loadtest-ended/invalid/missing-analysis-id.json",
+    "loadtest-ended/invalid/null-analysis-id.json",
+    "loadtest-status/invalid/unknown-state.json",
+    "loadtest-status/invalid/missing-error.json"
+  ]
+}
